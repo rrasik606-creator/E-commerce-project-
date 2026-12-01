@@ -1,10 +1,10 @@
 import React from 'react';
-import { useState } from 'react';
+import { useState,useEffect } from 'react';
 import {useNavigate,Link} from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Eye,EyeOff } from 'lucide-react';
 
-import { registerUser } from '../../services/authService';
+import { registerUser,verifyEmail,resendOtp } from '../../services/authService';
 
 
 const Register = () => {
@@ -12,6 +12,33 @@ const Register = () => {
     const[data,setData]=useState({name:"",username:"",email:"",password:"",confirmpassword:""});
     const[showPassword,setShowPassword]=useState(false);
     const[showConfirmPassword,setShowConfirmPassword]=useState(false);
+
+    const [showOtpForm, setShowOtpForm] = useState(
+    !!sessionStorage.getItem("verificationEmail")
+    );
+
+    const [otp, setOtp] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [resending, setResending] = useState(false);
+    const [countdown, setCountdown] = useState(() => {
+        const resendAt = Number(sessionStorage.getItem("verificationResendAt"));
+        return resendAt ? Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)) : 0;
+    });
+
+    const [verificationEmail, setVerificationEmail] = useState(
+        sessionStorage.getItem("verificationEmail") || ""
+    );
+    const [registering,setRegistering]=useState(false)
+
+    useEffect(() => {
+        if (countdown <= 0) return;
+
+        const timer = setTimeout(() => {
+            setCountdown(prev => prev - 1);
+        }, 1000);
+
+        return () => clearTimeout(timer);
+    }, [countdown]);
 
 
     const navigate=useNavigate();
@@ -79,21 +106,83 @@ const Register = () => {
 
       try{
 
+          setRegistering(true);
+
           const res=await registerUser({
             name:data.name.trim(),
             username:data.username.trim(),
             email:data.email.trim().toLowerCase(),
             password:data.password
           });
+
+          const registeredEmail = res.email || data.email.trim().toLowerCase();
+
+          setVerificationEmail(registeredEmail);
+          setShowOtpForm(true);
+          setOtp("");
+          setCountdown(60);
+
+          sessionStorage.setItem("verificationEmail",registeredEmail);
+          sessionStorage.setItem("verificationResendAt", Date.now() + 60000);
+
           
-          toast.success(res.message||"registeration successfully completed")
-          navigate("/login",{replace:true})
+          toast.success(res.message||"OTP sent to your email");
       }
       catch(err){
         console.log(err)
-        toast.error(err.response?.data?.message||"sorry, an error occured...")
+        toast.error(err.response?.data?.message||"Sorry, an error occured...");
+      }
+      finally{
+        setRegistering(false);
       }
     }
+
+    const verifyOtpHandler = async (e) => {
+        e.preventDefault();
+
+        if (!/^\d{6}$/.test(otp)) {
+            toast.error("Enter a valid 6-digit OTP");
+            return;
+        }
+
+        try {
+            setLoading(true);
+
+            const res = await verifyEmail(verificationEmail, otp);
+
+            sessionStorage.removeItem("verificationEmail");
+            sessionStorage.removeItem("verificationResendAt");
+
+            toast.success(res.message || "Email verified successfully");
+            navigate("/login", { replace: true });
+
+        } catch (err) {
+            toast.error(err.response?.data?.message || "OTP verification failed");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const resendOtpHandler = async () => {
+        try {
+            setResending(true);
+
+            const res = await resendOtp(verificationEmail);
+
+            setOtp("");
+
+            const nextResendAt = Date.now() + 60000;
+            sessionStorage.setItem("verificationResendAt", nextResendAt);
+            setCountdown(60);
+
+            toast.success(res.message || "New OTP sent");
+
+        } catch (err) {
+            toast.error(err.response?.data?.message || "Unable to resend OTP");
+        } finally {
+            setResending(false);
+        }
+    };
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-10">
@@ -125,6 +214,54 @@ const Register = () => {
             </p>
           </div>
 
+          {showOtpForm ? (
+            <form onSubmit={verifyOtpHandler}>
+
+                <h2 className="text-xl font-semibold text-center mb-3">
+                    Verify your email
+                </h2>
+
+                <p className="text-sm text-gray-500 text-center mb-6">
+                    Enter the 6-digit OTP sent to {verificationEmail}
+                </p>
+
+                <input
+                    type="text"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                    maxLength={6}
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+                />
+
+                <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full mt-5 rounded-lg bg-gray-900 py-3.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                >
+                    {loading ? "VERIFYING..." : "VERIFY EMAIL"}
+                </button>
+
+                <div className="mt-5 text-center text-sm">
+                    {countdown > 0 ? (
+                        <p className="text-gray-500">
+                            Resend OTP in {countdown}s
+                        </p>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={resendOtpHandler}
+                            disabled={resending}
+                            className="font-semibold text-gray-900 hover:underline"
+                        >
+                            {resending ? "SENDING..." : "Resend OTP"}
+                        </button>
+                    )}
+                </div>
+
+            </form>
+          ) : (
+          <>
           {/* FORM */}
           <form onSubmit={registerHandler}>
 
@@ -281,9 +418,10 @@ const Register = () => {
             {/* CREATE ACCOUNT BUTTON */}
             <button
               type="submit"
+              disabled={registering}
               className="w-full rounded-lg bg-gray-900 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800"
             >
-              CREATE ACCOUNT
+              {registering? "CREATING ACCOUNT..." : "CREATE ACCOUNT"}
             </button>
 
             {/* LOGIN */}
@@ -298,6 +436,8 @@ const Register = () => {
             </p>
 
           </form>
+        </>
+        )}
         </div>
 
         {/* FOOTER TEXT */}

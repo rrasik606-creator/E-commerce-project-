@@ -6,13 +6,29 @@ const messages = {
   // Authentication - Register
   ALL_FIELDS_REQUIRED: "All fields are required",
   EMAIL_ALREADY_EXISTS: "Email already exists",
-  REGISTRATION_SUCCESSFUL: "Registration successful",
+  REGISTRATION_SUCCESSFUL: "Registration successful. Please verify your email.",
 
   // Authentication - Login
+  VERIFY_EMAIL:"Please verify your email before logging in",
   EMAIL_PASSWORD_REQUIRED: "Email and password are required",
   INVALID_CREDENTIALS: "Invalid email or password",
   ACCOUNT_BLOCKED: "Your account has been blocked",
   LOGIN_SUCCESSFUL: "Login successful",
+
+  // Email Verification
+  EMAIL_OTP_REQUIRED: "Email and OTP are required.",
+  INVALID_OTP_FORMAT: "Please enter a valid 6-digit OTP.",
+  EMAIL_ALREADY_VERIFIED: "Email is already verified.",
+  OTP_NOT_FOUND: "No active OTP found. Please request a new OTP.",
+  OTP_MAX_ATTEMPTS: "Too many incorrect attempts. Please request a new OTP.",
+  OTP_EXPIRED: "OTP has expired. Please request a new OTP.",
+  INVALID_OTP: "Incorrect OTP.",
+  EMAIL_VERIFIED_SUCCESSFULLY: "Email verified successfully. You can now log in.",
+
+  // Resend OTP
+  OTP_RESEND_COOLDOWN: "Please wait before requesting another OTP.",
+  OTP_RESEND_LIMIT: "You have reached the maximum OTP resend limit. Try again after one hour.",
+  OTP_RESEND_SUCCESS: "A new verification OTP has been sent to your email.",
 
   // Authentication - Refresh
   REFRESH_TOKEN_REQUIRED: "Refresh token is required",
@@ -71,6 +87,8 @@ const messages = {
   // Rate Limit Middleware
   TOO_MANY_LOGIN_ATTEMPTS: "Too many login attempts. Please try again after 15 minutes.",
   TOO_MANY_REGISTRATION_ATTEMPTS: "Too many registration attempts. Please try again later.",
+  TOO_MANY_OTP_VERIFICATION_ATTEMPTS: "Too many OTP verification attempts. Please try again later.",
+  TOO_MANY_OTP_RESEND_REQUESTS: "Too many OTP resend requests. Please try again later.",
 
   // Authentication Validation
   NAME_REQUIRED: "Name is required",

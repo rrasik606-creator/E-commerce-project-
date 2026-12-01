@@ -140,15 +140,16 @@ export const getDeletedProducts = async (req, res, next) => {
             .skip((page - 1) * limit)
             .limit(limit);
 
-        const brands = await Product.distinct("brand", {
-            deleted: true
-        });
+        const brands = await Product.distinct("brand",{deleted:true});
+
+        const types = await Product.distinct("type",{deleted:true});
 
         return res.status(200).json({
             success: true,
             count: products.length,
             products,
             brands,
+            types,
             pagination: {
                 currentPage: page,
                 totalPages,

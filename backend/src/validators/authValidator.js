@@ -61,4 +61,37 @@ export const loginValidator = [
         .withMessage(messages.PASSWORD_REQUIRED)
 ];
 
+export const verifyEmailValidator = [
+    body("email")
+        .isString()
+        .withMessage(messages.EMAIL_REQUIRED)
+        .bail()
+        .trim()
+        .notEmpty()
+        .withMessage(messages.EMAIL_REQUIRED)
+        .bail()
+        .isEmail()
+        .withMessage(messages.INVALID_EMAIL),
+
+    body("otp")
+        .isString()
+        .withMessage(messages.INVALID_OTP_FORMAT)
+        .bail()
+        .matches(/^\d{6}$/)
+        .withMessage(messages.INVALID_OTP_FORMAT)
+];
+
+export const resendOtpValidator = [
+    body("email")
+        .isString()
+        .withMessage(messages.EMAIL_REQUIRED)
+        .bail()
+        .trim()
+        .notEmpty()
+        .withMessage(messages.EMAIL_REQUIRED)
+        .bail()
+        .isEmail()
+        .withMessage(messages.INVALID_EMAIL)
+];
+
 

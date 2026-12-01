@@ -34,7 +34,35 @@ const userSchema = new mongoose.Schema(
         blocked:{
             type:Boolean,
             default:false
-        }
+        },
+        isEmailVerified:{
+            type:Boolean,
+            default:false
+        },
+        emailVerificationOtpHash:{
+            type:String,
+            default:null
+        },
+        emailVerificationExpires:{
+            type:Date,
+            default:null
+        },
+        otpAttempts:{
+            type:Number,
+            default:0
+        },
+        otpLastSentAt:{
+            type:Date,
+            default:null
+        },
+        otpResendCount:{
+            type:Number,
+            default:0
+        },
+        otpResendWindowStart:{
+            type:Date,
+            default:null
+        },
     },
 
     {timestamps:true}

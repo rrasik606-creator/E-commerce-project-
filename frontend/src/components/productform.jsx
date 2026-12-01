@@ -202,7 +202,7 @@ const ProductForm = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-                {/* <div>
+                <div>
 
                     <label className="block mb-2 font-medium">
                         Category
@@ -229,13 +229,13 @@ const ProductForm = ({
 
                     </select>
 
-                    {errors.category && (
+                    {/* {errors.category && (
                         <p className="text-red-500 text-sm mt-1">
                             {errors.category}
                         </p>
-                    )}
+                    )} */}
 
-                </div> */}
+                </div>
 
 
                 <div>

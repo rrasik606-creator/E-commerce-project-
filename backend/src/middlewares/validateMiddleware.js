@@ -1,3 +1,5 @@
+import { validationResult } from "express-validator";
+
 const validateMiddleware = (req, res, next) => {
     const errors = validationResult(req);
 

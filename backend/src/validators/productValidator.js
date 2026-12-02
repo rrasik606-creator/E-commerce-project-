@@ -87,18 +87,6 @@ export const createProductValidator = [
         .bail()
         .toInt(),
 
-    body("image")
-        .isArray({ min: 1 })
-        .withMessage(messages.PRODUCT_IMAGE_REQUIRED),
-
-    body("image.*")
-        .isString()
-        .withMessage(messages.PRODUCT_IMAGE_REQUIRED)
-        .bail()
-        .trim()
-        .notEmpty()
-        .withMessage(messages.PRODUCT_IMAGE_REQUIRED),
-
     body("description")
         .isString()
         .withMessage(messages.PRODUCT_DESCRIPTION_REQUIRED)
@@ -115,28 +103,25 @@ export const createProductValidator = [
     body("features.*")
         .optional()
         .isString()
-        .withMessage(messages.PRODUCT_FEATURES_INVALID)
-        .bail()
-        .trim()
-        .notEmpty()
         .withMessage(messages.PRODUCT_FEATURES_INVALID),
 
     body("stock")
-        .optional()
         .isInt({ min: 0 })
         .withMessage(messages.PRODUCT_STOCK_INVALID)
         .bail()
         .toInt(),
 
     body("featured")
-        .optional()
-        .isBoolean({ strict: true })
-        .withMessage(messages.PRODUCT_FEATURED_INVALID),
+        .isBoolean()
+        .withMessage(messages.PRODUCT_FEATURED_INVALID)
+        .bail()
+        .toBoolean(),
 
     body("isNew")
-        .optional()
-        .isBoolean({ strict: true })
+        .isBoolean()
         .withMessage(messages.PRODUCT_IS_NEW_INVALID)
+        .bail()
+        .toBoolean()
 ];
 
 export const updateProductValidator = [
@@ -207,20 +192,6 @@ export const updateProductValidator = [
         .bail()
         .toInt(),
 
-    body("image")
-        .optional()
-        .isArray({ min: 1 })
-        .withMessage(messages.PRODUCT_IMAGE_REQUIRED),
-
-    body("image.*")
-        .optional()
-        .isString()
-        .withMessage(messages.PRODUCT_IMAGE_REQUIRED)
-        .bail()
-        .trim()
-        .notEmpty()
-        .withMessage(messages.PRODUCT_IMAGE_REQUIRED),
-
     body("description")
         .optional()
         .isString()
@@ -238,12 +209,9 @@ export const updateProductValidator = [
     body("features.*")
         .optional()
         .isString()
-        .withMessage(messages.PRODUCT_FEATURES_INVALID)
-        .bail()
-        .trim()
-        .notEmpty()
         .withMessage(messages.PRODUCT_FEATURES_INVALID),
 
+    
     body("stock")
         .optional()
         .isInt({ min: 0 })
@@ -253,11 +221,15 @@ export const updateProductValidator = [
 
     body("featured")
         .optional()
-        .isBoolean({ strict: true })
-        .withMessage(messages.PRODUCT_FEATURED_INVALID),
+        .isBoolean()
+        .withMessage(messages.PRODUCT_FEATURED_INVALID)
+        .bail()
+        .toBoolean(),
 
     body("isNew")
         .optional()
-        .isBoolean({ strict: true })
+        .isBoolean()
         .withMessage(messages.PRODUCT_IS_NEW_INVALID)
+        .bail()
+        .toBoolean()
 ];

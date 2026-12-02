@@ -3,8 +3,40 @@ import Product from "../models/Product.js";
 import Order from "../models/Order.js";
 import User from "../models/User.js";
 import messages from "../utils/messages.js";
+import cloudinary from "../config/cloudinary.js";
 
 
+
+const uploadToCloudinary = (file) => {
+    return new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+            {
+                folder: "velora/products",
+                resource_type: "image"
+            },
+            (error, result) => {
+                if (error) {
+                    return reject(error);
+                }
+
+                resolve(result);
+            }
+        );
+
+        stream.end(file.buffer);
+    });
+};
+
+
+const deleteCloudinaryImages = async (publicIds) => {
+    if (!publicIds?.length) return;
+
+    await Promise.allSettled(
+        publicIds.map((publicId) =>
+            cloudinary.uploader.destroy(publicId)
+        )
+    );
+};
 
 //Products
 export const getAllProducts = async (req, res, next) => {
@@ -165,55 +197,129 @@ export const getDeletedProducts = async (req, res, next) => {
 };
 
 
-export const createProduct = async(req,res,next) => {
-    try{
-        const product = await Product.create(req.body);
+export const createProduct = async (req, res, next) => {
+    let uploadedImages = [];
+
+    try {
+        // Check whether images were selected
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "At least one product image is required"
+            });
+        }
+
+        // Upload images to Cloudinary
+        for (const file of req.files) {
+            const result = await uploadToCloudinary(file);
+            uploadedImages.push(result);
+        }
+
+
+        // Prepare product data
+        const productData = {
+            ...req.body,
+            image: uploadedImages.map((item) => item.secure_url),
+            imagePublicIds: uploadedImages.map((item) => item.public_id)
+        };
+
+        const product = await Product.create(productData);
 
         return res.status(201).json({
-            success:true,
-            message:messages.PRODUCT_CREATED,
+            success: true,
+            message: messages.PRODUCT_CREATED,
             product
         });
     }
-    catch(error){
+    catch (error) {
+        // Remove uploaded images if product creation fails
+        await deleteCloudinaryImages(
+            uploadedImages.map((item) => item.public_id)
+        );
+
         console.log("ADMIN CREATE PRODUCT ERROR:", error);
         next(error);
     }
 };
 
 
-export const updateProduct = async (req,res,next) => {
-    try{
-        const {id} =req.params;
+export const updateProduct = async (req, res, next) => {
+    let uploadedImages = [];
+    let isProductUpdated = false;
 
-        if(!mongoose.Types.ObjectId.isValid(id)){
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
-                success:false,
-                message:messages.INVALID_PRODUCT_ID
+                success: false,
+                message: messages.INVALID_PRODUCT_ID
             });
         }
 
-        const product = await Product.findOneAndUpdate(
-            {_id:id,deleted:false},
-            {$set:req.body},
-            {new:true,runValidators:true}
-        )
+        // Find the existing product
+        const product = await Product.findOne({
+            _id: id,
+            deleted: false
+        });
 
-        if(!product){
+        if (!product) {
             return res.status(404).json({
-                success:false,
-                message:messages.PRODUCT_NOT_FOUND
-            })
+                success: false,
+                message: messages.PRODUCT_NOT_FOUND
+            });
+        }
+
+        // Get the existing Cloudinary public IDs
+        const oldPublicIds = product.imagePublicIds || [];
+
+        // Prepare updated fields
+        const updateData = { ...req.body };
+
+
+        // Upload new images only if new files were selected
+        if (req.files && req.files.length > 0) {
+            for (const file of req.files) {
+                const result = await uploadToCloudinary(file);
+                uploadedImages.push(result);
+            }
+
+            updateData.image = uploadedImages.map(
+                (item) => item.secure_url
+            );
+
+            updateData.imagePublicIds = uploadedImages.map(
+                (item) => item.public_id
+            );
+        }
+
+        // Update the product
+        Object.assign(product, updateData);
+
+        await product.save();
+
+        isProductUpdated = true;
+
+        // Delete old images only after successful database update
+        if (uploadedImages.length > 0) {
+            await deleteCloudinaryImages(oldPublicIds);
         }
 
         return res.status(200).json({
-            success:true,
-            message:messages.PRODUCT_UPDATED,
+            success: true,
+            message: messages.PRODUCT_UPDATED,
             product
         });
     }
-    catch(error){
-        console.log("ADMIN UPDATE PRODUCT ERROR:",error);
+    catch (error) {
+        // If updating fails, remove newly uploaded images
+        if (!isProductUpdated) {
+            await deleteCloudinaryImages(
+                uploadedImages.map((item) => item.public_id)
+            );
+        }
+
+        console.log("ADMIN UPDATE PRODUCT ERROR:", error);
         next(error);
     }
 };
@@ -275,6 +381,8 @@ export const permanentDeleteProduct = async(req,res,next) => {
                 message:messages.PRODUCT_NOT_FOUND
             });
         }
+
+        await deleteCloudinaryImages(product.imagePublicIds);
 
         return res.status(200).json({
             success:true,

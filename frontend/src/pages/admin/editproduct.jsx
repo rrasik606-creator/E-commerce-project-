@@ -43,10 +43,7 @@ const EditProduct = () => {
                     rating: product.rating || "",
                     reviews: product.reviews || "",
 
-                    image1: product.image?.[0] || "",
-                    image2: product.image?.[1] || "",
-                    image3: product.image?.[2] || "",
-                    image4: product.image?.[3] || "",
+                    image : product.image || [],
 
                     description: product.description || "",
 
@@ -73,11 +70,17 @@ const EditProduct = () => {
     }, [id, navigate]);
 
 
+
     const handleSubmit = async (formData) => {
-
         try {
+            const updatedProduct = new FormData();
 
-            const updatedProduct = {
+            const features = formData.features
+                .split(",")
+                .map((feature) => feature.trim())
+                .filter(Boolean);
+
+            const productData = {
                 name: formData.name,
                 brand: formData.brand,
                 category: formData.category,
@@ -90,19 +93,7 @@ const EditProduct = () => {
                 rating: Number(formData.rating),
                 reviews: Number(formData.reviews),
 
-                image: [
-                    formData.image1,
-                    formData.image2,
-                    formData.image3,
-                    formData.image4
-                ],
-
                 description: formData.description,
-
-                features: formData.features
-                    .split(",")
-                    .map((feature) => feature.trim())
-                    .filter(Boolean),
 
                 stock: Number(formData.stock),
 
@@ -110,19 +101,32 @@ const EditProduct = () => {
                 isNew: formData.isNew
             };
 
-            await updateProduct(id,updatedProduct);
+            Object.entries(productData).forEach(([key, value]) => {
+                updatedProduct.append(key, value);
+            });
 
-            toast.success("Product updated")
+            // Send features as an array using indexed fields
+            features.forEach((feature, index) => {
+                updatedProduct.append(`features[${index}]`, feature);
+            });
+
+            // Send newly selected image files
+            formData.selectedImages.forEach((image) => {
+                updatedProduct.append("images", image);
+            });
+
+            await updateProduct(id, updatedProduct);
+
+            toast.success("Product updated");
 
             navigate("/admin/product");
 
         } catch (error) {
-
             console.log(error);
-            toast.error(error.response?.data?.message||"Failed to update product")
-
+            toast.error(error.response?.data?.message || "Failed to update product");
         }
     };
+
 
 
     if (!formData) {

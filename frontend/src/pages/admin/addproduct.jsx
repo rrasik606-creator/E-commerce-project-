@@ -20,10 +20,7 @@ const AddProduct = () => {
         discount: "",
         rating: "",
         reviews: "",
-        image1: "",
-        image2: "",
-        image3: "",
-        image4: "",
+        image: [],
         description: "",
         features: "",
         stock: "",
@@ -32,10 +29,15 @@ const AddProduct = () => {
     };
 
     const handleSubmit = async (formData) => {
-
         try {
+            const newProduct = new FormData();
 
-            const newProduct = {
+            const features = formData.features
+                .split(",")
+                .map((feature) => feature.trim())
+                .filter(Boolean);
+
+            const productData = {
                 name: formData.name,
                 brand: formData.brand,
                 category: formData.category,
@@ -45,26 +47,24 @@ const AddProduct = () => {
                 discount: Number(formData.discount),
                 rating: Number(formData.rating),
                 reviews: Number(formData.reviews),
-
-                image: [
-                    formData.image1,
-                    formData.image2,
-                    formData.image3,
-                    formData.image4
-                ],
-
                 description: formData.description,
-
-                features: formData.features
-                    .split(",")
-                    .map((feature) => feature.trim())
-                    .filter(Boolean),
-
                 stock: Number(formData.stock),
                 featured: formData.featured,
                 isNew: formData.isNew,
                 deleted: false
             };
+
+            Object.entries(productData).forEach(([key, value]) => {
+                newProduct.append(key, value);
+            });
+
+            features.forEach((feature, index) => {
+                newProduct.append(`features[${index}]`, feature);
+            });
+
+            formData.selectedImages.forEach((image) => {
+                newProduct.append("images", image);
+            });
 
             await addProduct(newProduct);
 
@@ -74,9 +74,10 @@ const AddProduct = () => {
 
         } catch (error) {
             console.log(error);
-            toast.error(error.response?.data?.message||"Failed to add product")
+            toast.error(error.response?.data?.message || "Failed to add product");
         }
     };
+
 
     return (
         <div className="min-h-screen bg-gray-100 p-6">

@@ -10,6 +10,8 @@ import { createProductValidator,updateProductValidator,getSingleProductValidator
 import { updateOrderStatusValidator } from "../validators/orderValidator.js";
 import { getSingleUserValidator } from "../validators/userValidator.js";
 
+import {uploadProductImages} from "../middlewares/uploadMiddleware.js";
+
 
 const router = express.Router();
 
@@ -19,8 +21,8 @@ router.use(roleMiddleware("admin"));
 router.get("/products",getAllProducts);
 router.get("/products/deleted", getDeletedProducts);
 router.get("/products/:id",getSingleProductValidator,validateMiddleware,getSingleProduct)
-router.post("/products",createProductValidator,validateMiddleware,createProduct);
-router.patch("/products/:id",updateProductValidator,validateMiddleware,updateProduct);
+router.post("/products",uploadProductImages,createProductValidator,validateMiddleware,createProduct);
+router.patch("/products/:id",uploadProductImages,updateProductValidator,validateMiddleware,updateProduct);
 router.delete("/products/:id",getSingleProductValidator,validateMiddleware,temporaryDeleteProduct);
 router.delete("/products/:id/permanent",getSingleProductValidator,validateMiddleware,permanentDeleteProduct);
 router.patch("/products/:id/restore",getSingleProductValidator,validateMiddleware,restoreProduct);

@@ -9,6 +9,8 @@ const ProductForm = ({
 
     const [formData, setFormData] = useState(initialData);
     const [errors, setErrors] = useState({});
+    const [selectedImages, setSelectedImages] = useState([]);
+    const [previewImages, setPreviewImages] = useState([]);
 
     // Used for Edit Product
     // when initialData changes after API data is loaded
@@ -30,6 +32,130 @@ const ProductForm = ({
             [name]: ""
         }));
     };
+
+    const handleImageChange = (e) => {
+        const files = Array.from(e.target.files);
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (files.length > 4) {
+            setErrors(prev => ({
+                ...prev,
+                images: "Maximum 4 images are allowed"
+            }));
+            e.target.value = "";
+            return;
+        }
+
+        const invalidFile = files.find(
+            file => !allowedTypes.includes(file.type)
+        );
+
+        if (invalidFile) {
+            setErrors(prev => ({
+                ...prev,
+                images: "Only JPEG, PNG and WebP images are allowed"
+            }));
+            e.target.value = "";
+            return;
+        }
+
+        const oversizedFile = files.find(
+            file => file.size > 5 * 1024 * 1024
+        );
+
+        if (oversizedFile) {
+            setErrors(prev => ({
+                ...prev,
+                images: "Each image must be less than 5 MB"
+            }));
+            e.target.value = "";
+            return;
+        }
+
+        setSelectedImages(files);
+
+        previewImages.forEach(URL.revokeObjectURL);
+
+        setPreviewImages(
+            files.map(file => URL.createObjectURL(file))
+        );
+
+        setErrors(prev => ({
+            ...prev,
+            images: ""
+        }));
+
+        // Allow selecting the same files again
+        e.target.value = "";
+    };
+
+    const handleReplaceImage = (index, e) => {
+        const file = e.target.files[0];
+
+        if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            setErrors(prev => ({
+                ...prev,
+                images: "Only JPEG, PNG and WebP images are allowed"
+            }));
+            e.target.value = "";
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            setErrors(prev => ({
+                ...prev,
+                images: "Each image must be less than 5 MB"
+            }));
+            e.target.value = "";
+            return;
+        }
+
+        setSelectedImages(prev =>
+            prev.map((image, i) => i === index ? file : image)
+        );
+
+        URL.revokeObjectURL(previewImages[index]);
+
+        setPreviewImages(prev =>
+            prev.map((image, i) =>
+                i === index ? URL.createObjectURL(file) : image
+            )
+        );
+
+        setErrors(prev => ({
+            ...prev,
+            images: ""
+        }));
+
+        e.target.value = "";
+    };
+
+    const handleRemoveImage = (index) => {
+        URL.revokeObjectURL(previewImages[index]);
+
+        setSelectedImages(prev =>
+            prev.filter((_, i) => i !== index)
+        );
+
+        setPreviewImages(prev =>
+            prev.filter((_, i) => i !== index)
+        );
+    };
+
+
 
     const validateForm = () => {
 
@@ -91,20 +217,8 @@ const ProductForm = ({
         //         "Reviews cannot be negative";
         // }
 
-        if (!formData.image1.trim()) {
-            newErrors.image1 = "Image 1 is required";
-        }
-
-        if (!formData.image2.trim()) {
-            newErrors.image2 = "Image 2 is required";
-        }
-
-        if (!formData.image3.trim()) {
-            newErrors.image3 = "Image 3 is required";
-        }
-
-        if (!formData.image4.trim()) {
-            newErrors.image4 = "Image 4 is required";
+        if (selectedImages.length === 0 && !formData.image?.length) {
+            newErrors.images = "At least one product image is required";
         }
 
         if (!formData.description.trim()) {
@@ -137,8 +251,14 @@ const ProductForm = ({
             return;
         }
 
-        onSubmit(formData);
+        onSubmit({...formData,selectedImages});
     };
+
+    useEffect(() => {
+        return () => {
+            previewImages.forEach(URL.revokeObjectURL);
+        };
+    }, [previewImages]);
 
     return (
         <form
@@ -382,7 +502,7 @@ const ProductForm = ({
 
                 </div> */}
 
-{/* 
+                {/* 
                 <div>
 
                     <label className="block mb-2 font-medium">
@@ -417,104 +537,74 @@ const ProductForm = ({
                     Product Images
                 </label>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Existing images */}
 
-                    <div>
+                {formData.image?.length > 0 && (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
 
-                        <label className="block mb-2 text-sm">
-                            Image 1
-                        </label>
-
-                        <input
-                            type="text"
-                            name="image1"
-                            value={formData.image1}
-                            onChange={handleChange}
-                            placeholder="Enter image URL"
-                            className="w-full border rounded-lg p-3"
-                        />
-
-                        {errors.image1 && (
-                            <p className="text-red-500 text-sm mt-1">
-                                {errors.image1}
-                            </p>
-                        )}
+                        {formData.image.map((image, index) => (
+                            <img
+                                key={index}
+                                src={image}
+                                alt={`Product ${index + 1}`}
+                                className="w-full h-32 object-cover rounded-lg border"
+                            />
+                        ))}
 
                     </div>
+                )}
 
+                {/* Selected Image Previews */}
 
-                    <div>
+                {previewImages.length > 0 && (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
 
-                        <label className="block mb-2 text-sm">
-                            Image 2
-                        </label>
+                        {previewImages.map((image, index) => (
+                            <div key={index} className="relative">
 
-                        <input
-                            type="text"
-                            name="image2"
-                            value={formData.image2}
-                            onChange={handleChange}
-                            placeholder="Enter image URL"
-                            className="w-full border rounded-lg p-3"
-                        />
+                                <img
+                                    src={image}
+                                    alt={`Selected ${index + 1}`}
+                                    className="w-full h-32 object-cover rounded-lg border"
+                                />
 
-                        {errors.image2 && (
-                            <p className="text-red-500 text-sm mt-1">
-                                {errors.image2}
-                            </p>
-                        )}
+                                <button
+                                    type="button"
+                                    onClick={() => handleRemoveImage(index)}
+                                    className="absolute top-2 right-2 bg-red-500 text-white w-7 h-7 rounded-full flex items-center justify-center hover:bg-red-600"
+                                    title="Remove image"
+                                >
+                                    ×
+                                </button>
 
-                    </div>
+                                <input
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    onChange={(e) => handleReplaceImage(index, e)}
+                                    className="absolute bottom-2 left-2 w-28 text-xs bg-white rounded p-1"
+                                    title="Replace image"
+                                />
 
-
-                    <div>
-
-                        <label className="block mb-2 text-sm">
-                            Image 3
-                        </label>
-
-                        <input
-                            type="text"
-                            name="image3"
-                            value={formData.image3}
-                            onChange={handleChange}
-                            placeholder="Enter image URL"
-                            className="w-full border rounded-lg p-3"
-                        />
-
-                        {errors.image3 && (
-                            <p className="text-red-500 text-sm mt-1">
-                                {errors.image3}
-                            </p>
-                        )}
+                            </div>
+                        ))}
 
                     </div>
+                )}
 
+                <input
+                    type="file"
+                    name="images"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={handleImageChange}
+                    className="w-full border rounded-lg p-3"
+                />
 
-                    <div>
-
-                        <label className="block mb-2 text-sm">
-                            Image 4
-                        </label>
-
-                        <input
-                            type="text"
-                            name="image4"
-                            value={formData.image4}
-                            onChange={handleChange}
-                            placeholder="Enter image URL"
-                            className="w-full border rounded-lg p-3"
-                        />
-
-                        {errors.image4 && (
-                            <p className="text-red-500 text-sm mt-1">
-                                {errors.image4}
-                            </p>
-                        )}
-
-                    </div>
-
-                </div>
+                {errors.images && (
+                    <p className="text-red-500 text-sm mt-1">
+                        {errors.images}
+                    </p>
+                )}
 
             </div>
 

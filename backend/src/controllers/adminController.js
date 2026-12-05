@@ -201,7 +201,6 @@ export const createProduct = async (req, res, next) => {
     let uploadedImages = [];
 
     try {
-        // Check whether images were selected
         if (!req.files || req.files.length === 0) {
             return res.status(400).json({
                 success: false,
@@ -209,14 +208,12 @@ export const createProduct = async (req, res, next) => {
             });
         }
 
-        // Upload images to Cloudinary
         for (const file of req.files) {
             const result = await uploadToCloudinary(file);
             uploadedImages.push(result);
         }
 
 
-        // Prepare product data
         const productData = {
             ...req.body,
             image: uploadedImages.map((item) => item.secure_url),
@@ -232,7 +229,6 @@ export const createProduct = async (req, res, next) => {
         });
     }
     catch (error) {
-        // Remove uploaded images if product creation fails
         await deleteCloudinaryImages(
             uploadedImages.map((item) => item.public_id)
         );
@@ -257,7 +253,6 @@ export const updateProduct = async (req, res, next) => {
             });
         }
 
-        // Find the existing product
         const product = await Product.findOne({
             _id: id,
             deleted: false
@@ -270,14 +265,11 @@ export const updateProduct = async (req, res, next) => {
             });
         }
 
-        // Get the existing Cloudinary public IDs
         const oldPublicIds = product.imagePublicIds || [];
 
-        // Prepare updated fields
         const updateData = { ...req.body };
 
 
-        // Upload new images only if new files were selected
         if (req.files && req.files.length > 0) {
             for (const file of req.files) {
                 const result = await uploadToCloudinary(file);
@@ -293,7 +285,6 @@ export const updateProduct = async (req, res, next) => {
             );
         }
 
-        // Update the product
         Object.assign(product, updateData);
 
         await product.save();

@@ -30,9 +30,10 @@ const adminUserSlice=createSlice({
             if(user){
                 user.blocked=false
             }
-        }
+        },
+        resetAdminUsers:()=>initialState
     }
 });
 
-export const {setUsers,blockUser,unblockUser}=adminUserSlice.actions;
+export const {setUsers,blockUser,unblockUser,resetAdminUsers}=adminUserSlice.actions;
 export default adminUserSlice.reducer;

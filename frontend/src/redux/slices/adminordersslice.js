@@ -28,8 +28,10 @@ const adminOrderSlice=createSlice({
                 state.orders[index]=action.payload;
             }    
         },
+
+        resetAdminOrders:()=>initialState
     },
 });
 
-export const{setOrders,updateOrder}=adminOrderSlice.actions
+export const{setOrders,updateOrder,resetAdminOrders}=adminOrderSlice.actions
 export default adminOrderSlice.reducer;

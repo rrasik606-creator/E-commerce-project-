@@ -14,6 +14,11 @@ import { logout } from '../redux/slices/authslice';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 
+import { logoutUser } from '../services/authService';
+import { resetAdminOrders } from '../redux/slices/adminordersslice';
+import { resetAdminProducts } from '../redux/slices/adminproductslice';
+import { resetAdminUsers } from '../redux/slices/adminuserslice';
+
 const AdminSidbar = () => {
 
     const location = useLocation();
@@ -35,14 +40,23 @@ const AdminSidbar = () => {
             return;
         }
 
-        localStorage.removeItem("user");
-        localStorage.removeItem("userRole");
-
+        try{
+        await logoutUser();
+        
         dispatch(logout());
+
+        dispatch(resetAdminOrders());
+        dispatch(resetAdminProducts());
+        dispatch(resetAdminUsers());
 
         toast.success("Logout successful");
 
-        navigate("/login");
+        navigate("/login",{replace:true});
+        }
+        catch(error){
+            console.log("Logout failed:",error);
+            toast.error("Unable to logoute please try again");
+        }
     };
 
     return (

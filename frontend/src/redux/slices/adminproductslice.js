@@ -58,9 +58,11 @@ const adminProductSlice=createSlice({
 
         permanentDeleteProduct:(state,action)=>{
             state.products=state.products.filter((product)=>product._id!==action.payload);
-        }
+        },
+
+        resetAdminProducts:()=>initialState
     }
 });
 
-export const{setProducts,addProduct,updateProduct,softDeleteProduct,restoreProduct,permanentDeleteProduct}=adminProductSlice.actions;
+export const{setProducts,addProduct,updateProduct,softDeleteProduct,restoreProduct,permanentDeleteProduct,resetAdminProducts}=adminProductSlice.actions;
 export default adminProductSlice.reducer;

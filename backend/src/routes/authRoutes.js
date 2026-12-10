@@ -9,6 +9,8 @@ import { registerValidator,loginValidator,verifyEmailValidator,resendOtpValidato
 
 import { loginLimiter,registerLimiter,verifyEmailLimiter,resendOtpLimiter } from "../middlewares/rateLimitMiddleware.js";
 
+import { googleAuth } from "../controllers/authController.js";
+
 const router = express.Router();
 
 router.post("/register",registerLimiter,registerValidator,validateMiddleware,register);
@@ -18,5 +20,6 @@ router.post("/resend-otp",resendOtpLimiter,resendOtpValidator,validateMiddleware
 router.post("/refresh",refresh);
 router.post("/logout",logout);
 router.get("/profile",authMiddleware,profile);
+router.post("/google",googleAuth);
 
 export default router ;

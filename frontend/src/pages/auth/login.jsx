@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { useNavigate,Link} from 'react-router-dom'
 import { useDispatch } from 'react-redux'
 import { login } from '../../redux/slices/authslice'
-import { loginUser } from '../../services/authService'
+import { loginUser,googleLogin } from '../../services/authService'
 import toast from 'react-hot-toast'
 import { Eye,EyeOff } from 'lucide-react'
+
+import { GoogleLogin } from '@react-oauth/google';
 
 
 const Login = () => {
@@ -75,6 +77,32 @@ const Login = () => {
       toast.error(error.response?.data?.message||"Something went wrong...");
     }
   }  
+
+const handleGoogleSuccess = async (response) => {
+    try {
+        const data = await googleLogin(response.credential);
+
+        const loggedUser = data.user;
+
+        dispatch(login({ user: loggedUser }));
+
+        toast.success("Google login successful!");
+
+        if (loggedUser.role === "admin") {
+            navigate("/admin", { replace: true });
+        } else {
+            navigate("/", { replace: true });
+        }
+
+    } catch (error) {
+        console.log("GOOGLE LOGIN ERROR:", error);
+
+        toast.error(
+            error.response?.data?.message ||
+            "Google login failed"
+        );
+    }
+};
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-10">
@@ -176,6 +204,24 @@ const Login = () => {
             >
               LOGIN
             </button>
+
+            <div className="flex items-center gap-3 my-5">
+                <div className="flex-1 border-t border-gray-300"></div>
+                <span className="text-sm text-gray-500">OR</span>
+                <div className="flex-1 border-t border-gray-300"></div>
+            </div>
+
+            <div className="flex justify-center">
+                <GoogleLogin
+                    onSuccess={handleGoogleSuccess}
+                    onError={() => toast.error("Google login failed")}
+                    theme="outline"
+                    shape="rectangular"
+                    size="large"
+                    text="continue_with"
+                    width="320"
+                />
+            </div>
 
             {/* REGISTER */}
             <p className="mt-6 text-center text-sm text-gray-500">

@@ -8,6 +8,13 @@ import messages from "../utils/messages.js";
 import { generateOtp,hashOtp } from "../utils/generateOtp.js";
 import sendEmail from "../utils/sendEmail.js";
 
+import { OAuth2Client } from "google-auth-library";
+import { randomBytes } from "crypto";
+
+const googleClient = new OAuth2Client(
+    process.env.GOOGLE_CLIENT_ID
+);
+
 const refreshCookieOptions={
     httpOnly:true,
     secure:process.env.NODE_ENV==="production",
@@ -23,6 +30,166 @@ const accessCookieOptions={
     maxAge:15*60*1000,
     path:"/"
 }
+
+
+
+
+export const googleAuth = async (req, res, next) => {
+    try {
+        const { credential } = req.body;
+
+        // 1. Check Google credential
+        if (!credential) {
+            return res.status(400).json({
+                success: false,
+                message: "Google credential is required"
+            });
+        }
+
+        // 2. Verify Google ID token
+        const ticket = await googleClient.verifyIdToken({
+            idToken: credential,
+            audience: process.env.GOOGLE_CLIENT_ID
+        });
+
+        const payload = ticket.getPayload();
+
+        if (
+            !payload ||
+            !payload.sub ||
+            !payload.email ||
+            payload.email_verified !== true
+        ) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid Google account"
+            });
+        }
+
+        const googleId = payload.sub;
+        const email = payload.email.toLowerCase().trim();
+
+        // 3. Find user using Google ID
+        let user = await User.findOne({ googleId });
+
+        if (!user) {
+            // 4. Check whether email already exists
+            user = await User.findOne({ email });
+
+            if (user) {
+                const isGoogleAuthoritative =
+                    email.endsWith("@gmail.com") ||
+                    Boolean(payload.hd);
+
+                if (!isGoogleAuthoritative) {
+                    return res.status(409).json({
+                        success: false,
+                        message:
+                            "Account already exists. Please log in with your password."
+                    });
+                }
+
+                if (user.googleId && user.googleId !== googleId) {
+                    return res.status(409).json({
+                        success: false,
+                        message:
+                            "This email is linked to another Google account"
+                    });
+                }
+
+                // Link existing account with Google
+                user.googleId = googleId;
+                user.isEmailVerified = true;
+
+                // Clear email OTP information
+                user.emailVerificationOtpHash = null;
+                user.emailVerificationExpires = null;
+                user.otpAttempts = 0;
+                user.otpLastSentAt = null;
+                user.otpResendCount = 0;
+                user.otpResendWindowStart = null;
+
+                await user.save();
+
+            } else {
+                // 5. Create a new Google user
+                const username =
+                    `${email.split("@")[0]}_${randomBytes(2).toString("hex")}`;
+
+                const randomPassword =
+                    randomBytes(32).toString("hex");
+
+                user = await User.create({
+                    name: payload.name || username,
+                    username,
+                    email,
+                    password: randomPassword,
+                    googleId,
+                    isEmailVerified: true,
+                    role: "user"
+                });
+            }
+        }
+
+        // 6. Check blocked account
+        if (user.blocked) {
+            return res.status(403).json({
+                success: false,
+                message: messages.ACCOUNT_BLOCKED
+            });
+        }
+
+        // 7. Generate VELORA access token
+        const accessToken = generateAccessToken(user);
+
+        // 8. Generate VELORA refresh token
+        const refreshToken = generateRefreshToken(user);
+
+        // 9. Hash refresh token
+        const refreshTokenHash = hashRefreshToken(refreshToken);
+
+        // 10. Save refresh session
+        await Session.create({
+            userId: user._id,
+            refreshTokenHash,
+            expiresAt: new Date(
+                Date.now() + 7 * 24 * 60 * 60 * 1000
+            )
+        });
+
+        // 11. Set access token cookie
+        res.cookie(
+            "accessToken",
+            accessToken,
+            accessCookieOptions
+        );
+
+        // 12. Set refresh token cookie
+        res.cookie(
+            "refreshToken",
+            refreshToken,
+            refreshCookieOptions
+        );
+
+        // 13. Send user details
+        return res.status(200).json({
+            success: true,
+            message: "Google login successful",
+            user: {
+                id: user._id,
+                name: user.name,
+                username: user.username,
+                email: user.email,
+                role: user.role
+            }
+        });
+
+    } catch (error) {
+        console.log("GOOGLE LOGIN ERROR:", error);
+        next(error);
+    }
+};
+
 
 export const register=async(req,res)=>{
     try{

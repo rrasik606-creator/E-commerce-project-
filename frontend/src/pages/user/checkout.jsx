@@ -7,6 +7,8 @@ import { ShoppingBag, MapPin, CreditCard } from "lucide-react";
 import { getcart } from "../../services/cartService.js";
 import { createOrder,verifyRazorpayPayment } from "../../services/order.js";
 
+import Swal from "sweetalert2";
+
 
 const loadRazorpayScript = () => {
   return new Promise((resolve) => {
@@ -208,16 +210,26 @@ const Checkout = () => {
               razorpay_signature: response.razorpay_signature
             });
 
-            // Payment verified successfully
-            queryClient.invalidateQueries({
-              queryKey: ["cart", userId]
-            });
+        // Payment verified successfully
+        await queryClient.invalidateQueries({
+          queryKey: ["cart", userId]
+        });
 
-            queryClient.invalidateQueries({
-              queryKey: ["orders", userId]
-            });
+        await queryClient.invalidateQueries({
+          queryKey: ["orders", userId]
+        });
 
+        Swal.fire({
+          title: "Order Successful!",
+          text: "Your payment has been verified and your order has been placed successfully.",
+          icon: "success",
+          confirmButtonText: "View Orders",
+          confirmButtonColor: "#000000",
+        }).then((result) => {
+          if (result.isConfirmed) {
             navigate("/orders");
+          }
+        });
 
           } catch (error) {
             setErrors((prev) => ({

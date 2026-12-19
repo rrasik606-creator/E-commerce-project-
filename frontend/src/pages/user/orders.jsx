@@ -1,10 +1,24 @@
 import React from "react";
 import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
-import { getMyOrders,cancelOrder  } from "../../services/order";
+import { getMyOrders,cancelOrder,retryPayment,verifyRazorpayPayment  } from "../../services/order";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag,CreditCard  } from "lucide-react";
 import Swal from "sweetalert2";
+
+
+const loadRazorpayScript = () => {
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+
+    document.body.appendChild(script);
+  });
+};
 
 const Orders = () => {
   const navigate = useNavigate();
@@ -45,6 +59,111 @@ const Orders = () => {
         text:
           error.response?.data?.message ||
           "Unable to cancel your order.",
+        icon: "error",
+      });
+    },
+  });
+
+  const retryPaymentMutation = useMutation({
+    mutationFn: retryPayment,
+
+    onSuccess: async (data, orderId) => {
+      const scriptLoaded = await loadRazorpayScript();
+
+      if (!scriptLoaded) {
+        Swal.fire({
+          title: "Unable to load Razorpay",
+          text: "Please try again.",
+          icon: "error",
+        });
+        return;
+      }
+
+      const options = {
+        key: data.razorpay.key,
+        amount: data.razorpay.amount,
+        currency: data.razorpay.currency,
+        name: "VELORA",
+        description: "Complete your pending order",
+        order_id: data.razorpay.orderId,
+
+        prefill: {
+          name: orders.find((order) => order._id === orderId)?.address?.name || "",
+          contact: orders.find((order) => order._id === orderId)?.address?.phone || "",
+          email: user?.email || "",
+        },
+
+        theme: {
+          color: "#000000",
+        },
+
+        handler: async (response) => {
+          try {
+            await verifyRazorpayPayment({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+
+            await queryClient.invalidateQueries({
+              queryKey: ["orders", userId],
+            });
+
+            await queryClient.invalidateQueries({
+              queryKey: ["cart", userId],
+            });
+
+            Swal.fire({
+              title: "Payment successful",
+              text: "Your payment has been verified.",
+              icon: "success",
+            });
+
+          } catch (error) {
+            Swal.fire({
+              title: "Payment verification failed",
+              text:
+                error.response?.data?.message ||
+                "Please check your order status.",
+              icon: "error",
+            });
+
+            queryClient.invalidateQueries({
+              queryKey: ["orders", userId],
+            });
+          }
+        },
+
+        modal: {
+          ondismiss: () => {
+            queryClient.invalidateQueries({
+              queryKey: ["orders", userId],
+            });
+          },
+        },
+      };
+
+      const razorpayInstance = new window.Razorpay(options);
+
+      razorpayInstance.on("payment.failed", (response) => {
+        Swal.fire({
+          title: "Payment failed",
+          text:
+            response.error?.description ||
+            "Please try again.",
+          icon: "error",
+        });
+      });
+
+      razorpayInstance.open();
+    },
+
+    onError: (error) => {
+      Swal.fire({
+        title: "Retry payment failed",
+        text:
+          error.response?.data?.message ||
+          "Unable to retry payment.",
         icon: "error",
       });
     },
@@ -282,6 +401,25 @@ const Orders = () => {
                 </span>
 
               </div>
+
+              {/* Retry Payment */}
+              {order.paymentMethod === "Razorpay" &&
+                order.paymentStatus !== "Paid" &&
+                order.status === "Pending" && (
+                  <div className="flex justify-end mt-5">
+                    <button
+                      onClick={() => retryPaymentMutation.mutate(order._id)}
+                      disabled={retryPaymentMutation.isPending}
+                      className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-black rounded-md hover:bg-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <CreditCard size={16} />
+
+                      {retryPaymentMutation.isPending
+                        ? "Opening Payment..."
+                        : "Retry Payment"}
+                    </button>
+                  </div>
+              )}
 
               {/* Cancel order */}
               {order.status === "Pending" && !(order.paymentMethod === "Razorpay" && order.paymentStatus === "Paid") && (

@@ -29,6 +29,25 @@ const orderItemSchema = new mongoose.Schema(
     }
 );
 
+const paymentAttemptSchema = new mongoose.Schema(
+    {
+        razorpayOrderId: {
+            type: String,
+            required: true
+        },
+        razorpayPaymentId: {
+            type: String,
+            default: null
+        },
+        status: {
+            type: String,
+            enum: ["Created", "Failed", "Paid"],
+            default: "Created"
+        }
+    },
+    { timestamps: true }
+);
+
 const orderSchema = new mongoose.Schema(
     {
         userId:{
@@ -82,9 +101,13 @@ const orderSchema = new mongoose.Schema(
             enum:["Pending","Paid","Failed","Refunded"],
             default:"Pending"
         },
-        razorpayOrderId:{
-            type:String,
-            default:null
+        paymentAttempts: {
+            type: [paymentAttemptSchema],
+            default: []
+        },
+        razorpayOrderId: {
+            type: String,
+            default: null
         },
         razorpayPaymentId:{
             type:String,

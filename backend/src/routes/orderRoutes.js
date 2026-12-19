@@ -1,11 +1,11 @@
 import express from "express";
 
-import {createOrder,getMyOrders,cancelOrder,verifyRazorpayPayment} from "../controllers/orderController.js";
+import {createOrder,getMyOrders,cancelOrder,verifyRazorpayPayment,retryPayment} from "../controllers/orderController.js";
 
 import authMiddleware from "../middlewares/authMiddleware.js";
 import validateMiddleware from "../middlewares/validateMiddleware.js";
 
-import { createOrderValidator,cancelOrderValidator } from "../validators/orderValidator.js";
+import { createOrderValidator,cancelOrderValidator,retryPaymentValidator } from "../validators/orderValidator.js";
 
 const router = express.Router();
 
@@ -15,7 +15,9 @@ router.post("/", createOrderValidator, validateMiddleware, createOrder);
 
 router.get("/", getMyOrders);
 
-router.post("/verify-payment",authMiddleware,verifyRazorpayPayment);
+router.post("/verify-payment",verifyRazorpayPayment);
+
+router.post("/:orderId/retry-payment",validateMiddleware,retryPayment);
 
 // router.get("/:orderId", getSingleOrderValidator, validateMiddleware, getSingleOrder);
 

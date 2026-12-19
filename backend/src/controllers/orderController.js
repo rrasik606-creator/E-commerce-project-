@@ -202,8 +202,12 @@ export const createOrder = async (req, res, next) => {
       );
     }
 
-    // 6. Save Razorpay order ID in VELORA database
-    createdOrder.razorpayOrderId = razorpayOrder.id;
+    // 6. Save Razorpay order ID and initial payment attempt
+    createdOrder.paymentAttempts.push({
+        razorpayOrderId: razorpayOrder.id,
+        status: "Created"
+    });
+
     await createdOrder.save();
 
     // 7. Send Razorpay details to frontend
@@ -412,8 +416,8 @@ export const verifyRazorpayPayment = async (req, res, next) => {
     // 2. Find the VELORA order belonging to this user
     const order = await Order.findOne({
       userId,
-      razorpayOrderId: razorpay_order_id,
-      paymentMethod: "Razorpay"
+      paymentMethod: "Razorpay",
+      "paymentAttempts.razorpayOrderId": razorpay_order_id
     });
 
     if (!order) {
@@ -423,9 +427,20 @@ export const verifyRazorpayPayment = async (req, res, next) => {
       });
     }
 
+    const paymentAttempt = order.paymentAttempts.find(
+      (attempt) => attempt.razorpayOrderId === razorpay_order_id
+    );
+
+    if (!paymentAttempt) {
+      return res.status(404).json({
+        success: false,
+        message: "Payment attempt not found."
+      });
+    }
+
     // 3. Prevent duplicate payment verification
     if (order.paymentStatus === "Paid") {
-      if (order.razorpayPaymentId === razorpay_payment_id) {
+      if (paymentAttempt.razorpayPaymentId === razorpay_payment_id) {
         return res.status(200).json({
           success: true,
           message: "Payment already verified.",
@@ -453,7 +468,7 @@ export const verifyRazorpayPayment = async (req, res, next) => {
     // Use the Razorpay order ID stored in our database.
     const generatedSignature = crypto
       .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${order.razorpayOrderId}|${razorpay_payment_id}`)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
       .digest("hex");
 
     // 5. Compare signatures safely
@@ -478,7 +493,7 @@ export const verifyRazorpayPayment = async (req, res, next) => {
     );
 
     // Confirm this payment belongs to our Razorpay order
-    if (payment.order_id !== order.razorpayOrderId) {
+    if (payment.order_id !== razorpay_order_id) {
       return res.status(400).json({
         success: false,
         message: "Payment does not belong to this order."
@@ -520,18 +535,28 @@ export const verifyRazorpayPayment = async (req, res, next) => {
         throw error;
       }
 
+      const currentAttempt = currentOrder.paymentAttempts.find(
+        (attempt) => attempt.razorpayOrderId === razorpay_order_id
+      );
+
+      if (!currentAttempt) {
+        const error = new Error("Payment attempt not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
       // Protect against duplicate or concurrent verification
       if (currentOrder.paymentStatus === "Paid") {
         if (
-          currentOrder.razorpayPaymentId === razorpay_payment_id
+          currentAttempt.razorpayPaymentId === razorpay_payment_id
         ) {
           verifiedOrder = currentOrder;
           return;
         }
 
-        const error = new Error("This order has already been paid.");
-        error.statusCode = 409;
-        throw error;
+          const error = new Error("This order has already been paid.");
+          error.statusCode = 409;
+          throw error;
       }
 
       if (
@@ -548,6 +573,9 @@ export const verifyRazorpayPayment = async (req, res, next) => {
       // 8. Mark payment as successful
       currentOrder.paymentStatus = "Paid";
       currentOrder.razorpayPaymentId = razorpay_payment_id;
+
+      currentAttempt.razorpayPaymentId = razorpay_payment_id;
+      currentAttempt.status = "Paid";
 
       // Stock is now committed to a paid order.
       // It must not be restored by unpaid-order expiry logic.
@@ -603,5 +631,152 @@ export const verifyRazorpayPayment = async (req, res, next) => {
   } finally {
     await session.endSession();
   }
+};
+
+export const retryPayment = async (req, res, next) => {
+    try {
+        const userId = req.user.userId;
+        const { orderId } = req.params;
+
+        // 1. Find the existing order belonging to this user
+        const order = await Order.findOne({
+            _id: orderId,
+            userId,
+            paymentMethod: "Razorpay"
+        });
+
+        if (!order) {
+            return res.status(404).json({
+                success: false,
+                message: "Order not found."
+            });
+        }
+
+        // 2. Check whether the order is already paid
+        if (order.paymentStatus === "Paid") {
+            return res.status(400).json({
+                success: false,
+                message: "This order has already been paid."
+            });
+        }
+
+        // 3. Check whether the order is cancelled
+        if (order.status === "Cancelled") {
+            return res.status(400).json({
+                success: false,
+                message: "Cannot retry payment for a cancelled order."
+            });
+        }
+
+        // 4. Check whether stock is still reserved
+        if (!order.stockReserved) {
+            return res.status(400).json({
+                success: false,
+                message: "Stock reservation is no longer available."
+            });
+        }
+
+        // 5. Check reservation expiry
+        if (
+            !order.reservationExpiresAt ||
+            order.reservationExpiresAt <= new Date()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Payment reservation has expired."
+            });
+        }
+
+        // 6. Get the existing Razorpay order ID
+        const latestAttempt = order.paymentAttempts[
+            order.paymentAttempts.length - 1
+        ];
+
+        if (!latestAttempt) {
+            return res.status(400).json({
+                success: false,
+                message: "No Razorpay payment attempt found."
+            });
+        }
+
+        // 7. Fetch payment history from Razorpay
+        const razorpayOrderId = latestAttempt.razorpayOrderId;
+
+        const paymentResponse = await razorpay.orders.fetchPayments(
+            razorpayOrderId
+        );
+
+        const payments = paymentResponse.items || [];
+
+        // 8. Check previous payment statuses
+        const hasCapturedPayment = payments.some(
+            (payment) => payment.status === "captured"
+        );
+
+        if (hasCapturedPayment) {
+            return res.status(409).json({
+                success: false,
+                message: "A payment has already been captured. Please wait for payment verification."
+            });
+        }
+
+        const hasUnresolvedPayment = payments.some(
+            (payment) =>
+                payment.status === "authorized" ||
+                payment.status === "created"
+        );
+
+        if (hasUnresolvedPayment) {
+            return res.status(409).json({
+                success: false,
+                message: "A previous payment is still being processed. Please wait."
+            });
+        }
+
+        // 9. Fetch the existing Razorpay order details
+        const razorpayOrder = await razorpay.orders.fetch(
+            razorpayOrderId
+        );
+
+        // 10. Check Razorpay order status
+        if (razorpayOrder.status === "paid") {
+            return res.status(409).json({
+                success: false,
+                message: "This Razorpay order has already been paid. Payment reconciliation is required."
+            });
+        }
+
+        // 11. Verify order amount and currency
+        if (
+            razorpayOrder.amount !== Math.round(order.total * 100) ||
+            razorpayOrder.currency !== "INR"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Razorpay order amount or currency mismatch."
+            });
+        }
+
+        // 12. Return details to frontend
+        return res.status(200).json({
+            success: true,
+            message: "You can retry your payment.",
+            orderId: order._id,
+            razorpay: {
+                key: process.env.RAZORPAY_KEY_ID,
+                orderId: razorpayOrder.id,
+                amount: razorpayOrder.amount,
+                currency: razorpayOrder.currency
+            }
+        });
+
+    } catch (error) {
+        console.log("Retry Payment Error:", error);
+
+        return res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.message || "Unable to retry payment."
+        });
+    }
 };
 

@@ -34,3 +34,13 @@ export const verifyRazorpayPayment = async (paymentData) => {
 
   return response.data;
 };
+
+
+// Retry Razorpay payment for an existing order
+export const retryPayment = async (orderId) => {
+  const response = await api.post(
+    `/orders/${orderId}/retry-payment`
+  );
+
+  return response.data;
+};

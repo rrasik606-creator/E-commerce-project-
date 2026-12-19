@@ -89,3 +89,9 @@ export const updateOrderStatusValidator = [
         ])
         .withMessage(messages.INVALID_ORDER_STATUS)
 ];
+
+export const retryPaymentValidator = [
+    param("orderId")
+        .isMongoId()
+        .withMessage(messages.INVALID_ORDER_ID)
+];

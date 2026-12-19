@@ -1,6 +1,6 @@
 import express from "express";
 
-import {createOrder,getMyOrders,cancelOrder} from "../controllers/orderController.js";
+import {createOrder,getMyOrders,cancelOrder,verifyRazorpayPayment} from "../controllers/orderController.js";
 
 import authMiddleware from "../middlewares/authMiddleware.js";
 import validateMiddleware from "../middlewares/validateMiddleware.js";
@@ -14,6 +14,8 @@ router.use(authMiddleware);
 router.post("/", createOrderValidator, validateMiddleware, createOrder);
 
 router.get("/", getMyOrders);
+
+router.post("/verify-payment",authMiddleware,verifyRazorpayPayment);
 
 // router.get("/:orderId", getSingleOrderValidator, validateMiddleware, getSingleOrder);
 

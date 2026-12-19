@@ -74,8 +74,29 @@ const orderSchema = new mongoose.Schema(
         },
         paymentMethod:{
             type:String,
-            enum:["COD","UPI","Card"],
+            enum:["COD","Razorpay"],
             required:true
+        },
+        paymentStatus:{
+            type:String,
+            enum:["Pending","Paid","Failed","Refunded"],
+            default:"Pending"
+        },
+        razorpayOrderId:{
+            type:String,
+            default:null
+        },
+        razorpayPaymentId:{
+            type:String,
+            default:null
+        },
+        stockReserved: {
+            type: Boolean,
+            default: false
+        },
+        reservationExpiresAt: {
+            type: Date,
+            default: null
         },
         subtotal:{
             type:Number,

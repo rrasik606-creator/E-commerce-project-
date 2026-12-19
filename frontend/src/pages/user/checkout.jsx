@@ -5,8 +5,21 @@ import { useNavigate } from "react-router-dom";
 import { ShoppingBag, MapPin, CreditCard } from "lucide-react";
 
 import { getcart } from "../../services/cartService.js";
-import { createOrder } from "../../services/order.js";
+import { createOrder,verifyRazorpayPayment } from "../../services/order.js";
 
+
+const loadRazorpayScript = () => {
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+
+    document.body.appendChild(script);
+  });
+};
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -131,31 +144,136 @@ const Checkout = () => {
 
   // Place order
   const placeOrderMutation = useMutation({
-    mutationFn:() => createOrder({address,paymentMethod}),
+    mutationFn: () => createOrder({ address, paymentMethod }),
 
-    onSuccess: async () => {
-      queryClient.setQueryData(
-        ["cart", userId],
-        {
-          ...userCart,
-          items: [],
+    onSuccess: async (data) => {
+
+      // COD: backend has already cleared the cart
+      if (paymentMethod === "COD") {
+        queryClient.setQueryData(
+          ["cart", userId],
+          {
+            ...userCart,
+            items: [],
+          }
+        );
+
+        queryClient.invalidateQueries({
+          queryKey: ["cart", userId],
+        });
+
+        queryClient.invalidateQueries({
+          queryKey: ["orders", userId],
+        });
+
+        navigate("/orders");
+        return;
+      }
+
+      // Razorpay: load checkout script
+      const scriptLoaded = await loadRazorpayScript();
+
+      if (!scriptLoaded) {
+        setErrors((prev) => ({
+          ...prev,
+          submit: "Unable to load Razorpay. Please try again."
+        }));
+        return;
+      }
+
+      // Razorpay checkout options
+      const options = {
+        key: data.razorpay.key,
+        amount: data.razorpay.amount,
+        currency: data.razorpay.currency,
+        name: "VELORA",
+        description: "Watch Purchase",
+        order_id: data.razorpay.orderId,
+
+        prefill: {
+          name: address.name,
+          contact: address.phone,
+          email: user?.email || ""
+        },
+
+        theme: {
+          color: "#000000"
+        },
+
+        handler: async (response) => {
+          try {
+            await verifyRazorpayPayment({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            });
+
+            // Payment verified successfully
+            queryClient.invalidateQueries({
+              queryKey: ["cart", userId]
+            });
+
+            queryClient.invalidateQueries({
+              queryKey: ["orders", userId]
+            });
+
+            navigate("/orders");
+
+          } catch (error) {
+            setErrors((prev) => ({
+              ...prev,
+              submit:
+                error.response?.data?.message ||
+                "Payment verification failed. Please check your order status."
+            }));
+
+            queryClient.invalidateQueries({
+              queryKey: ["orders", userId]
+            });
+
+            queryClient.invalidateQueries({
+              queryKey: ["cart", userId]
+            });
+          }
+        },
+
+        modal: {
+          ondismiss: () => {
+            setErrors((prev) => ({
+              ...prev,
+              submit: "Payment window closed. Your order is still pending."
+            }));
+
+            queryClient.invalidateQueries({
+              queryKey: ["orders", userId]
+            });
+          }
         }
-      );
+      };
 
-      queryClient.invalidateQueries({
-        queryKey:["cart",userId]
+      const razorpayInstance = new window.Razorpay(options);
+
+      razorpayInstance.on("payment.failed", (response) => {
+        setErrors((prev) => ({
+          ...prev,
+          submit:
+            response.error?.description ||
+            "Payment failed. Please try again."
+        }));
       });
 
-      // Go to success page
-      navigate("/orders");
+      razorpayInstance.open();
     },
 
     onError: (error) => {
       setErrors((prev) => ({
         ...prev,
-        submit: error.response?.data?.message||error.message||"Failed to place order"
+        submit:
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to place order"
       }));
-    },
+    }
   });
 
   const handlePlaceOrder = (e) => {
@@ -454,57 +572,26 @@ const Checkout = () => {
                       errors.payment ? "border-red-500" : "border-gray-300"
                     }`}
                   >
-
                     <input
                       type="radio"
                       name="payment"
-                      value="UPI"
-                      checked={paymentMethod === "UPI"}
+                      value="Razorpay"
+                      checked={paymentMethod === "Razorpay"}
                       onChange={(e) => {
                         setPaymentMethod(e.target.value);
-                        setErrors((prev) => ({ ...prev, payment: undefined }));
+                        setErrors((prev) => ({
+                          ...prev,
+                          payment: undefined
+                        }));
                       }}
                     />
 
                     <div>
-                      <p className="font-medium">
-                        UPI
-                      </p>
-
+                      <p className="font-medium">Online Payment</p>
                       <p className="text-sm text-gray-500">
-                        Pay using UPI
+                        Pay using UPI, Debit Card or Credit Card
                       </p>
                     </div>
-
-                  </label>
-
-                  <label
-                    className={`flex items-center gap-3 border rounded-lg p-4 cursor-pointer ${
-                      errors.payment ? "border-red-500" : "border-gray-300"
-                    }`}
-                  >
-
-                    <input
-                      type="radio"
-                      name="payment"
-                      value="Card"
-                      checked={paymentMethod === "Card"}
-                      onChange={(e) => {
-                        setPaymentMethod(e.target.value);
-                        setErrors((prev) => ({ ...prev, payment: undefined }));
-                      }}
-                    />
-
-                    <div>
-                      <p className="font-medium">
-                        Card
-                      </p>
-
-                      <p className="text-sm text-gray-500">
-                        Pay using debit or credit card
-                      </p>
-                    </div>
-
                   </label>
 
                   {errors.payment && (

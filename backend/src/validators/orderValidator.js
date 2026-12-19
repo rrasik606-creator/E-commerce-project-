@@ -7,7 +7,7 @@ export const createOrderValidator = [
         .notEmpty()
         .withMessage(messages.INVALID_PAYMENT_METHOD)
         .bail()
-        .isIn(["COD", "UPI", "Card"])
+        .isIn(["COD", "Razorpay"])
         .withMessage(messages.INVALID_PAYMENT_METHOD),
 
     body("address.name")

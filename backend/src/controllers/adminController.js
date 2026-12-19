@@ -618,8 +618,23 @@ export const updateOrderStatus = async(req,res,next) =>{
                 error.statusCode=400;
                 throw error;
             }
+            if (
+                order.paymentMethod === "Razorpay" &&
+                order.paymentStatus !== "Paid" &&
+                status !== "Cancelled"
+            ) {
+                const error = new Error("Cannot process an unpaid Razorpay order");
+                error.statusCode = 400;
+                throw error;
+            }
+            if (
+                order.paymentMethod === "COD" &&
+                status === "Delivered"
+            ) {
+                order.paymentStatus = "Paid";
+            }
 
-            if(status==="Cancelled"){
+            if(status === "Cancelled" && order.stockReserved){
                 for(const item of order.items){
                     await Product.updateOne(
                         {_id:item.productId},
@@ -627,6 +642,8 @@ export const updateOrderStatus = async(req,res,next) =>{
                         {session}
                     );
                 }
+
+                order.stockReserved = false;
             }
 
             order.status = status;

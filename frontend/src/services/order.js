@@ -24,3 +24,13 @@ export const cancelOrder = async (orderId) => {
   const response = await api.patch(`/orders/${orderId}/cancel`);
   return response.data;
 };
+
+// Verify Razorpay payment
+export const verifyRazorpayPayment = async (paymentData) => {
+  const response = await api.post(
+    "/orders/verify-payment",
+    paymentData
+  );
+
+  return response.data;
+};

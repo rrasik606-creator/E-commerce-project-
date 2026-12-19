@@ -170,6 +170,16 @@ const Orders = () => {
                     Payment: {order.paymentMethod}
                   </p>
 
+                    <p className={`text-sm font-medium mt-1 ${
+                      order.paymentStatus === "Paid"
+                        ? "text-green-600"
+                        : order.paymentStatus === "Failed"
+                        ? "text-red-600"
+                        : "text-orange-500"
+                    }`}>
+                      Payment Status: {order.paymentStatus}
+                    </p>
+
                   <p className="text-sm font-medium mt-1">
                     Status: {order.status}
                   </p>
@@ -274,7 +284,7 @@ const Orders = () => {
               </div>
 
               {/* Cancel order */}
-              {order.status === "Pending" && (
+              {order.status === "Pending" && !(order.paymentMethod === "Razorpay" && order.paymentStatus === "Paid") && (
                 <div className="flex justify-end mt-5">
                   <button
                     onClick={() => handleCancelOrder(order)}

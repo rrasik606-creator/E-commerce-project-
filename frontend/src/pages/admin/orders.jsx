@@ -198,6 +198,10 @@ const AdminOrders = () => {
                                     </th>
 
                                     <th className='p-4'>
+                                        Payment Status
+                                    </th>
+
+                                    <th className='p-4'>
                                         Status
                                     </th>
 
@@ -254,6 +258,18 @@ const AdminOrders = () => {
                                         </td>
 
                                         <td className='p-4'>
+                                            <span className={`font-medium ${
+                                                order.paymentStatus === "Paid"
+                                                    ? "text-green-600"
+                                                    : order.paymentStatus === "Failed"
+                                                    ? "text-red-600"
+                                                    : "text-orange-500"
+                                            }`}>
+                                                {order.paymentStatus}
+                                            </span>
+                                        </td>
+
+                                        <td className='p-4'>
 
                                             <select
                                                 value={order.status}
@@ -263,7 +279,12 @@ const AdminOrders = () => {
                                                         e.target.value
                                                     )
                                                 }
-                                                className='border rounded-lg px-3 py-2'
+                                                disabled={
+                                                    order.paymentMethod === "Razorpay" &&
+                                                    order.paymentStatus !== "Paid" &&
+                                                    order.status !== "Cancelled"
+                                                }
+                                                className='border rounded-lg px-3 py-2 disabled:opacity-50 disabled:cursor-not-allowed'
                                             >
 
                                                 {statuses.map((status) => (
@@ -472,6 +493,22 @@ const AdminOrders = () => {
 
                                 </div>
 
+                                <div>
+                                    <p className='text-sm text-gray-500'>
+                                        Payment Status
+                                    </p>
+
+                                    <p className={`font-medium ${
+                                        selectedOrder.paymentStatus === "Paid"
+                                            ? "text-green-600"
+                                            : selectedOrder.paymentStatus === "Failed"
+                                            ? "text-red-600"
+                                            : "text-orange-500"
+                                    }`}>
+                                        {selectedOrder.paymentStatus}
+                                    </p>
+                                </div>
+
                             </div>
 
                             <div className='mt-4'>
@@ -575,6 +612,22 @@ const AdminOrders = () => {
                                     {selectedOrder.paymentMethod}
                                 </span>
 
+                            </div>
+
+                            <div className='flex justify-between mb-2'>
+                                <span>
+                                    Payment Status
+                                </span>
+
+                                <span className={`font-medium ${
+                                    selectedOrder.paymentStatus === "Paid"
+                                        ? "text-green-600"
+                                        : selectedOrder.paymentStatus === "Failed"
+                                        ? "text-red-600"
+                                        : "text-orange-500"
+                                }`}>
+                                    {selectedOrder.paymentStatus}
+                                </span>
                             </div>
 
                             <div className='flex justify-between text-lg font-bold'>

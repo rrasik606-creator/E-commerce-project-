@@ -113,7 +113,7 @@ const messages = {
   PRODUCT_FEATURES_INVALID: "Features must be an array of strings",
   PRODUCT_STOCK_INVALID: "Stock must be a non-negative number",
   PRODUCT_FEATURED_INVALID: "Featured must be a boolean",
-  PRODUCT_IS_NEW_INVALID: "isNew must be a boolean",
+  PRODUCT_IS_NEW_INVALID: "isNewArrival must be a boolean",
 
   // Product Query Validation
   INVALID_PRODUCT_TYPE: "Invalid product type",

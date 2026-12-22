@@ -709,8 +709,8 @@ const ProductForm = ({
 
                     <input
                         type="checkbox"
-                        name="isNew"
-                        checked={formData.isNew}
+                        name="isNewArrival"
+                        checked={formData.isNewArrival}
                         onChange={handleChange}
                     />
 

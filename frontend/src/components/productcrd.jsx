@@ -24,8 +24,8 @@ const Productcrd = ({product}) => {
             {/* img section */}
             <div className='relative m-4 h-[350px] rounded-2xl bg-gray-100 overflow-hidden'>
 
-                {/* isNew badge */}
-                {/* {product.isNew && (
+                {/* isNewArrival badge */}
+                {/* {product.isNewArrival && (
                     <span className='absolute top-5 left-5 z-10 bg-green-600 text-white px-4 py-2 rounded-full text-sm font-semibold'>
                         New
                     </span>

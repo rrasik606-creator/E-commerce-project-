@@ -54,7 +54,7 @@ const EditProduct = () => {
                     stock: product.stock || "",
 
                     featured: product.featured || false,
-                    isNew: product.isNew || false
+                    isNewArrival: product.isNewArrival || false
                 });
 
             } catch (error) {
@@ -98,7 +98,7 @@ const EditProduct = () => {
                 stock: Number(formData.stock),
 
                 featured: formData.featured,
-                isNew: formData.isNew
+                isNewArrival: formData.isNewArrival
             };
 
             Object.entries(productData).forEach(([key, value]) => {

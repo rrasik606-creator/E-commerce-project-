@@ -25,7 +25,7 @@ const AddProduct = () => {
         features: "",
         stock: "",
         featured: false,
-        isNew: false
+        isNewArrival: false
     };
 
     const handleSubmit = async (formData) => {
@@ -50,7 +50,7 @@ const AddProduct = () => {
                 description: formData.description,
                 stock: Number(formData.stock),
                 featured: formData.featured,
-                isNew: formData.isNew,
+                isNewArrival: formData.isNewArrival,
                 deleted: false
             };
 

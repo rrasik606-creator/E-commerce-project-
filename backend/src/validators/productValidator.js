@@ -117,7 +117,7 @@ export const createProductValidator = [
         .bail()
         .toBoolean(),
 
-    body("isNew")
+    body("isNewArrival")
         .isBoolean()
         .withMessage(messages.PRODUCT_IS_NEW_INVALID)
         .bail()
@@ -226,7 +226,7 @@ export const updateProductValidator = [
         .bail()
         .toBoolean(),
 
-    body("isNew")
+    body("isNewArrival")
         .optional()
         .isBoolean()
         .withMessage(messages.PRODUCT_IS_NEW_INVALID)
